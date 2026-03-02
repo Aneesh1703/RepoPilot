@@ -1,0 +1,76 @@
+syntax = "proto3";
+
+// The package name for Go generated code
+option go_package = "repopilot/cli/proto;pb";
+
+package environment;
+
+// The Environment service definition.
+service Environment {
+  // Check if the Go daemon is alive
+  rpc Ping (Empty) returns (Status);
+
+  // Request a new isolated Git Worktree repository sandbox
+  rpc ProvisionWorktree (RepoRequest) returns (WorktreeResponse);
+
+  // Execute a specific tool (bash command, read file, run tests) inside the worktree
+  rpc ExecuteAction (ActionRequest) returns (ActionResult);
+
+  // Destroy or fast-reset a worktree after an episode ends
+  rpc ResetWorktree (WorktreeCleanupRequest) returns (Status);
+}
+
+// ----------------------------------------
+// Common Messages
+// ----------------------------------------
+
+message Empty {}
+
+message Status {
+  bool success = 1;
+  string message = 2;
+}
+
+// ----------------------------------------
+// Provisioning Messages
+// ----------------------------------------
+
+message RepoRequest {
+  string absolute_repo_path = 1; // e.g., /home/user/.repopilot/repos/flask
+  string commit_hash = 2;        // The exact commit to reset the worktree to
+  string env_id = 3;             // e.g., "run_001_vec1" to avoid branch collisions
+}
+
+message WorktreeResponse {
+  bool success = 1;
+  string worktree_id = 2;        // The ID used for subsequent calls (e.g. "run_001")
+  string absolute_path = 3;      // Where the worktree was physically created
+  string error_message = 4;
+}
+
+// ----------------------------------------
+// Action Execution Messages
+// ----------------------------------------
+
+message ActionRequest {
+  string worktree_id = 1;        // Which sandbox to execute inside
+  string command = 2;            // The raw command or internal tool identifier
+  int32 timeout_seconds = 3;     // Hard kill switch to prevent infinite loops
+}
+
+message ActionResult {
+  bool success = 1;
+  int32 exit_code = 2;           // 0 for success, >0 for failures
+  string stdout = 3;
+  string stderr = 4;
+  string error_message = 5;      // If the RPC failed before execution (e.g. timeout)
+}
+
+// ----------------------------------------
+// Cleanup Messages
+// ----------------------------------------
+
+message WorktreeCleanupRequest {
+  string worktree_id = 1;
+  bool hard_remove = 2;          // If false, just run `git reset --hard`. If true, delete from disk entirely.
+}
